@@ -94,9 +94,10 @@ begin
   perform pg_temp.krav(stoppad, 'Ett konto som inte är inbjudet kan inte skapas');
 end $$;
 
--- Testdata (spärren stängs av bara i den här transaktionen, som rullas tillbaka) ---
+-- Testdata: testanvändarna bjuds in via väntelistan, precis som riktiga användare (spärren rörs inte) ---
 
-alter table auth.users disable trigger enforce_invite_only;
+insert into public.waitlist (name, email, invited_at)
+  select namn, lower(namn) || '-' || id || '@rls-test.invalid', now() from t;
 insert into auth.users (id, email) select id, lower(namn) || '-' || id || '@rls-test.invalid' from t;
 
 do $$
