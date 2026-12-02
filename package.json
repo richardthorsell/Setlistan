@@ -12,7 +12,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.136.0",
     "@supabase/ssr": "^0.6.1",
-    "@supabase/supabase-js": "^2.49.8",
+    "@supabase/supabase-js": "^2.119.2",
     "next": "^15.5.7",
     "react": "^19.1.2",
     "react-dom": "^19.1.2",
