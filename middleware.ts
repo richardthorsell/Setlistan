@@ -21,6 +21,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // api/hub is protected by HUB_TOKEN, not by a login session, so it needs no session refresh.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/fetch|api/hub).*)"],
+  // api/hub is protected by HUB_TOKEN, not by a login session, so it needs no session refresh. api/pv only counts views.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/fetch|api/hub|api/pv).*)"],
 };

@@ -72,6 +72,40 @@ export function bucketSums(rows: { at: string; value: number }[], days: string[]
   return days.map((date) => ({ date, value: round4(sums.get(date) ?? 0) }));
 }
 
+export type PageViewRow = { day: string; path: string; views: number };
+
+/** Key figure, per-day series and most visited pages from the page_views counter (see /api/pv). */
+export function pageViewParts(
+  rows: PageViewRow[],
+  days: string[],
+): { metric: HubMetric; series: HubSeries; breakdown: HubBreakdown | null } {
+  const perDay = new Map(days.map((d) => [d, 0]));
+  const perPath = new Map<string, number>();
+  let total = 0;
+  for (const r of rows) {
+    if (!perDay.has(r.day)) continue;
+    perDay.set(r.day, (perDay.get(r.day) ?? 0) + r.views);
+    perPath.set(r.path, (perPath.get(r.path) ?? 0) + r.views);
+    total += r.views;
+  }
+  const items = [...perPath.entries()]
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 8);
+  return {
+    metric: { label: "Sidvisningar 30 dagar", value: total, unit: "count" },
+    series: {
+      id: "sidvisningar",
+      label: "Sidvisningar per dag",
+      unit: "count",
+      points: days.map((date) => ({ date, value: perDay.get(date) ?? 0 })),
+    },
+    breakdown: items.length
+      ? { id: "sidor", label: "Mest besökta sidor, 30 dagar", unit: "count", kind: "distribution", items }
+      : null,
+  };
+}
+
 export function sumPoints(points: HubPoint[]): number {
   return round4(points.reduce((n, p) => n + p.value, 0));
 }
@@ -140,7 +174,7 @@ export async function loadHubDetail(admin: SupabaseClient, now = new Date()): Pr
   const month = dayKey(now).slice(0, 7); // "2026-11"
   const head = { count: "exact" as const, head: true };
 
-  const [people, owned, jobs, tradera, sets, setCount, cardCount, waiting, feedbackOpen, suggestionsNew] = await Promise.all([
+  const [people, owned, jobs, tradera, sets, setCount, cardCount, waiting, feedbackOpen, suggestionsNew, pageViews] = await Promise.all([
     listAccounts(admin),
     fetchAll<{ user_id: string; created_at: string }>((a, b) =>
       admin.from("owned").select("user_id, created_at").order("created_at").order("user_id").order("card_id").range(a, b),
@@ -158,6 +192,9 @@ export async function loadHubDetail(admin: SupabaseClient, now = new Date()): Pr
     admin.from("waitlist").select("id", head).is("invited_at", null),
     admin.from("feedback").select("id", head).is("handled_at", null),
     admin.from("set_suggestions").select("id", head).eq("status", "ny"),
+    fetchAll<PageViewRow>((a, b) =>
+      admin.from("page_views").select("day, path, views").gte("day", days[0]).order("day").order("path").range(a, b),
+    ),
   ]);
 
   const metrics: HubMetric[] = [];
@@ -258,6 +295,13 @@ export async function loadHubDetail(admin: SupabaseClient, now = new Date()): Pr
       ]),
     });
   }
+
+  if (pageViews) {
+    const parts = pageViewParts(pageViews, days);
+    metrics.push(parts.metric);
+    series.push(parts.series);
+    if (parts.breakdown) breakdowns.push(parts.breakdown);
+  } else unavailable.push("sidvisningar");
 
   return { metrics, series, breakdowns, unavailable };
 }
