@@ -10,6 +10,7 @@ import {
   lastDayKeys,
   loadHubDetail,
   loadTrend,
+  pageViewParts,
   sumPoints,
 } from "./hubdetail.ts";
 
@@ -89,6 +90,11 @@ const fixtures = () => ({
     waitlist: [{ invited_at: null }, { invited_at: d(1) }],
     feedback: [{ handled_at: null }, { handled_at: null }, { handled_at: d(1) }],
     set_suggestions: [{ status: "ny" }, { status: "klar" }],
+    page_views: [
+      { day: "2026-11-17", path: "/", views: 4 },
+      { day: "2026-11-18", path: "/sets", views: 3 },
+      { day: "2026-10-01", path: "/old", views: 99 }, // outside the 30 days
+    ],
   } as Record<string, Row[] | "error">,
   users: [
     { id: "u1", created_at: d(2), last_sign_in_at: d(1) },
@@ -148,6 +154,11 @@ test("the details are computed correctly from known rows", async () => {
   assert.equal(metric("På väntelistan"), 1);
   assert.equal(metric("Obehandlad feedback"), 2);
   assert.equal(metric("Nya setförslag"), 1);
+  assert.equal(detail.metrics.find((m) => m.label === "Sidvisningar 30 dagar")?.value, 7);
+  assert.deepEqual(detail.breakdowns.find((b) => b.id === "sidor")?.items, [
+    { label: "/", value: 4 },
+    { label: "/sets", value: 3 },
+  ]);
   assert.deepEqual(detail.unavailable, []);
 
   const funnel = detail.breakdowns.find((b) => b.id === "trappa");
@@ -197,4 +208,27 @@ test("the trend is 14 daily values, oldest first", async () => {
   assert.equal(trend?.values.at(-1), 1);
   assert.equal(trend?.values.at(-2), 2);
   assert.equal(await loadTrend(fakeAdmin({ owned: "error" }), NOW), null);
+});
+
+test("page views are summed per day and page, and an unreadable counter is reported", async () => {
+  const days = ["2026-12-02", "2026-12-03", "2026-12-04"];
+  const p = pageViewParts(
+    [
+      { day: "2026-12-02", path: "/", views: 3 },
+      { day: "2026-12-03", path: "/", views: 2 },
+      { day: "2026-12-03", path: "/sets", views: 4 },
+      { day: "2026-10-01", path: "/old", views: 99 },
+    ],
+    days,
+  );
+  assert.equal(p.metric.value, 9);
+  assert.deepEqual(p.series.points.map((x) => x.value), [3, 6, 0]);
+  assert.deepEqual(p.breakdown?.items, [{ label: "/", value: 5 }, { label: "/sets", value: 4 }].sort((a, b) => b.value - a.value));
+  assert.equal(pageViewParts([], days).breakdown, null);
+
+  const f = fixtures();
+  const detail = await loadHubDetail(fakeAdmin({ ...f.tables, page_views: "error" }, f.users), NOW);
+  assert.ok(detail.unavailable.includes("sidvisningar"));
+  assert.equal(detail.metrics.find((m) => m.label === "Sidvisningar 30 dagar"), undefined);
+  assert.ok(detail.metrics.some((m) => m.label === "Användare"));
 });

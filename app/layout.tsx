@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { LangProvider } from "@/lib/i18n";
+import { PageViewTracker } from "./PageViewTracker";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://setlistan.se"),
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "WebSite", name: "Setlistan", url: "https://setlistan.se", inLanguage: "sv", description: "Sök fram set för samlarkort, pricka av dem du har och se vilka som saknas." }) }} />
         <LangProvider>{children}</LangProvider>
+        <PageViewTracker />
       </body>
     </html>
   );
