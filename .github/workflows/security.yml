@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # Fäller bygget vid KRITISK sårbarhet. Tre kända höga/måttliga fynd (next 15, postcss via next, zod 3) kräver
